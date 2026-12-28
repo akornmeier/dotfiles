@@ -206,7 +206,7 @@ You can find this script in `bin/dot`.
 
 ## Git Sync and Branch Cleanup
 
-`gsync` fetches and prunes remote refs, pulls when on the default branch, and cleans
+`gsync` fetches and prunes `origin`, pulls when on the default branch, and cleans
 up local branches without a matching remote branch. Branches checked out in any
 worktree are skipped.
 

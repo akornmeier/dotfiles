@@ -4,7 +4,7 @@ set -e
 echo "=== gsync: Syncing with remote ==="
 
 # Fetch and prune stale remote-tracking branches
-git fetch --prune
+git fetch --prune origin
 
 # Auto-detect default branch from remote
 default_branch=$(git remote show origin | grep 'HEAD branch' | awk '{print $NF}')
@@ -53,6 +53,7 @@ mapfile -t local_branches < <(git branch --format '%(refname:short)')
 worktree_branches=$(git worktree list --porcelain |
   awk '/^worktree /{p=$2} /^branch /{sub("refs/heads/","",$2); print $2"\t"p}')
 stale_branches=()
+unconfirmed_branches=()
 
 for branch in "${local_branches[@]}"; do
   # Skip protected branches (default branch already detected above)
@@ -89,8 +90,6 @@ if [[ ${#stale_branches[@]} -gt 0 ]]; then
       merged_reason="fully merged into origin/$default_branch"
     elif [[ $(git rev-parse "$default_ref^{tree}") == "$(git rev-parse "$tip^{tree}")" ]]; then
       merged_reason="content identical to origin/$default_branch"
-    elif holder=$(containing_branch "$tip") && [[ -n "$holder" ]]; then
-      merged_reason="all commits are in $holder"
     elif merged_pr_contains_tip "$branch" "$tip"; then
       merged_reason="exact branch tip merged via PR into origin/$default_branch"
     fi
@@ -100,6 +99,17 @@ if [[ ${#stale_branches[@]} -gt 0 ]]; then
       # Our checks above also cover squash merges and a stale local main.
       git branch -D "$branch"
       echo "  ✓ $branch (deleted - $merged_reason)"
+    else
+      unconfirmed_branches+=("$branch")
+    fi
+  done
+
+  # Only now, so a branch deleted above can't count as the one holding the commits.
+  for branch in "${unconfirmed_branches[@]}"; do
+    holder=$(containing_branch "$(git rev-parse "refs/heads/$branch")")
+    if [[ -n "$holder" ]]; then
+      git branch -D "$branch"
+      echo "  ✓ $branch (deleted - all commits are in $holder)"
     else
       echo "  ⚠ $branch: Could not confirm these changes landed in origin/$default_branch"
       REPLY=""
