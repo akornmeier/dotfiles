@@ -31,6 +31,15 @@ merged_pr_contains_tip() {
   return 1
 }
 
+# Another branch that already holds every commit of this tip, so deleting loses nothing.
+# A local branch at the same tip doesn't count: we can't tell which one is the copy.
+containing_branch() {
+  local tip=$1
+  git for-each-ref --contains "$tip" --sort=-refname \
+    --format='%(objectname) %(refname) %(refname:short)' refs/heads refs/remotes/origin |
+    awk -v tip="$tip" '!found && ($2 ~ /^refs\/remotes\// || $1 != tip) { print $3; found=1 }'
+}
+
 if [[ "$current_branch" == "$default_branch" ]]; then
   git pull origin "$default_branch"
 else
@@ -80,6 +89,8 @@ if [[ ${#stale_branches[@]} -gt 0 ]]; then
       merged_reason="fully merged into origin/$default_branch"
     elif [[ $(git rev-parse "$default_ref^{tree}") == "$(git rev-parse "$tip^{tree}")" ]]; then
       merged_reason="content identical to origin/$default_branch"
+    elif holder=$(containing_branch "$tip") && [[ -n "$holder" ]]; then
+      merged_reason="all commits are in $holder"
     elif merged_pr_contains_tip "$branch" "$tip"; then
       merged_reason="exact branch tip merged via PR into origin/$default_branch"
     fi
