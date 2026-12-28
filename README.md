@@ -206,7 +206,7 @@ You can find this script in `bin/dot`.
 
 ## Git Sync and Branch Cleanup
 
-`gsync` fetches and prunes remote refs, pulls when on the default branch, and cleans
+`gsync` fetches and prunes `origin`, pulls when on the default branch, and cleans
 up local branches without a matching remote branch. Branches checked out in any
 worktree are skipped.
 
@@ -215,6 +215,9 @@ branch. It deletes without prompting when:
 
 - The branch tip is an ancestor of the remote default branch.
 - Both tips have identical file trees, including squash merges.
+- Another branch already has all of its commits: any branch on `origin`, or a local
+  branch that is further ahead. Local branches at the same commit still ask, since
+  either could be the original.
 - GitHub CLI confirms a merged PR to the default branch from the same repository,
   with exactly the local branch tip and a merge commit in the remote default
   branch's history.

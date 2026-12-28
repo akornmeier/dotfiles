@@ -97,7 +97,7 @@ expect_kept() {
   }
 }
 
-for name in normal squash-identical squash-advanced stale-main extra-local wrong-tip missing-merge fork no-pr gh-failure worktree current eof approve; do
+for name in normal squash-identical squash-advanced stale-main extra-local wrong-tip missing-merge fork no-pr gh-failure contained-remote stale-origin contained-local holder-deleted same-tip-local worktree current eof approve; do
   setup "$name"
   case "$name" in
     normal)
@@ -152,6 +152,54 @@ for name in normal squash-identical squash-advanced stale-main extra-local wrong
       run_gsync
       expect_kept
       grep -q 'Could not confirm' "$tmp/output"
+      ;;
+    contained-remote)
+      git push -q origin feature:renamed
+      publish
+      run_gsync
+      expect_deleted
+      grep -q 'all commits are in origin/renamed' "$tmp/output"
+      ;;
+    stale-origin)
+      # On a branch that tracks another remote, origin still has to be the one fetched.
+      git push -q origin feature:renamed
+      publish
+      git clone -q --bare "$tmp/$name/remote.git" "$tmp/$name/fork.git"
+      git remote add fork "$tmp/$name/fork.git"
+      git fetch -q fork main
+      git checkout -qb working --track fork/main
+      git -C "$tmp/$name/remote.git" branch -q -D renamed
+      run_gsync
+      expect_kept
+      ;;
+    contained-local)
+      publish
+      git checkout -qb longer feature
+      echo third >> feature.txt
+      git commit -qam third
+      run_gsync
+      expect_deleted
+      grep -q 'all commits are in longer' "$tmp/output"
+      git show-ref --verify --quiet refs/heads/longer
+      ;;
+    holder-deleted)
+      # The only branch holding feature's commits is itself deleted: its revert matches main.
+      publish
+      git checkout -qb reverted feature
+      git rm -q feature.txt
+      git commit -qm revert
+      git checkout -q main
+      run_gsync
+      grep -q 'reverted (deleted - content identical' "$tmp/output"
+      expect_kept
+      ;;
+    same-tip-local)
+      publish
+      git branch review feature
+      run_gsync
+      expect_kept
+      git show-ref --verify --quiet refs/heads/review
+      [[ $(grep -c 'Could not confirm' "$tmp/output") == 2 ]]
       ;;
     worktree)
       squash
